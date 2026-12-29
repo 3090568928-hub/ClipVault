@@ -1,72 +1,45 @@
-# 浏览器书签去重与本地双链笔记库（ClipVault）
+# 浏览器书签去重与离线双链知识库（ClipVault）
+
+> 纯标准库、零联网的书签追踪参数清洗、双向链接构建与 BM25 检索引擎。
 
 [![CI](https://github.com/3090568928-hub/ClipVault/actions/workflows/ci.yml/badge.svg)](https://github.com/3090568928-hub/ClipVault/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
 
-**把杂乱的浏览器书签和本地笔记洗干净、去掉追踪尾巴、合并重复项，再搭成一座断网也能秒搜的双链知识库。**
+## 核心能力
 
-纯 Python 3.12 标准库实现，零外部依赖、零联网、源书签与文档严格只读。仓库地址：[https://github.com/3090568928-hub/ClipVault](https://github.com/3090568928-hub/ClipVault)
+- **跨平台书签清洗与去重（`import-bookmarks`）**：只读导入 Edge、Chrome 与 Brave 书签（自动发现或通过 `--bookmarks-file` 显式指定），剥离内嵌鉴权、`utm_*`、`fbclid`、`gclid`、`spm` 等追踪参数与敏感令牌，自动合并规范化重复项。
+- **离线双向链接图谱（`ingest-docs`）**：只读扫描 Markdown、TXT 与 HTML 文档，提取 `[[WikiLinks]]`、相对路径引用与标题关联，识别孤立文档及相似度重叠节点。
+- **中英文联合检索（`search`）**：基于中文 Bigram 与英文分词的加权 Okapi BM25 排序，持久化于本地 SQLite WAL 库，完全离线检索。
+- **单文件交互图谱导出（`export-html`）**：生成深蓝灰主题（`#0f172a` / `#162033` / `#1e293b`）单页 SVG HTML 图谱，零外网 CDN 与零纯黑底色。
 
----
+## 快速开始
 
-## 它能帮你干什么
-
-- **一键清洗书签追踪尾巴与重复链接**：只读导入 Edge、Chrome、Brave 书签（支持自动发现或手动指定文件），剥离 URL 里的内嵌鉴权、`utm_*`、`fbclid`、`gclid`、`spm` 等追踪参数和敏感令牌，自动合并规范化重复项。
-- **把本地笔记连成双向链接图谱**：只读扫描 Markdown、TXT、HTML 文档，提取 `[[WikiLinks]]`、相对路径引用和标题关联，自动找出孤立笔记和内容高度重叠的文档。
-- **中英文离线秒搜（Okapi BM25）**：基于中文 Bigram 与英文分词联合加权标题、标签和正文，建在本地 SQLite WAL 库里，断网也能毫秒级查到结果。
-- **导出单文件深蓝灰交互知识图谱**：生成零外链、无纯黑底（`#0f172a` / `#162033` / `#1e293b`）的单页 SVG HTML，随时双击浏览整个知识库。
-
----
-
-## 30 秒上手
-
-无需安装第三方包（纯 Python 3.12 标准库，不生成 `.pyc`）：
+仅依赖 Python 3.12 标准库，无需安装第三方包：
 
 ```bash
-# 查看版本信息
+# 查看版本
 python -B clip_vault.py --version
 
-# 1. 只读导入并清洗浏览器书签（也可省略 --bookmarks-file 自动查找）
+# 导入并清洗浏览器书签（省略 --bookmarks-file 可自动探测）
 python -B clip_vault.py import-bookmarks --bookmarks-file ./Bookmarks --db ./state/vault.db
 
-# 2. 只读扫描本地 Markdown / TXT / HTML 笔记并构建双链图谱
+# 扫描本地笔记并构建双链图谱
 python -B clip_vault.py ingest-docs --dir ./docs --db ./state/vault.db
 
-# 3. 用中英文 BM25 搜索书签与文档
+# 执行中英文 BM25 检索
 python -B clip_vault.py search "sqlite graph" --db ./state/vault.db --json
 
-# 4. 导出单文件深蓝灰交互式 SVG 知识图谱
-python -B clip_vault.py export-html --db ./state/vault.db --out ./state/knowledge-vault.html --summary-out ./state/vault-summary.json
-
-# 5. 查看知识库统计与运行离线单测
+# 导出单文件深蓝灰交互 SVG 知识图谱与统计摘要
+python -B clip_vault.py export-html --db ./state/vault.db \
+  --out ./state/knowledge-vault.html --summary-out ./state/vault-summary.json
 python -B clip_vault.py stats --db ./state/vault.db --json
-python -B -m unittest discover -s tests -v
 ```
 
----
+## 设计原则与安全边界
 
-## 工作原理
-
-```mermaid
-flowchart LR
-    A["浏览器书签 JSON (Chrome / Edge / Brave 只读)"] --> B["URL 去噪脱敏 (移除鉴权 / 追踪参数 / 令牌)"]
-    C["本地文档目录 (MD / TXT / HTML 只读)"] --> D["安全正文提取 (剥离脚本与样式噪声)"]
-    B --> E["SQLite 知识库 (WAL 去重与主题标签)"]
-    D --> F["双向链接图谱 (WikiLinks / 相对链接 / 重叠度)"]
-    F --> E
-    E --> G["中英文联合检索 (CJK Bigram + Okapi BM25)"]
-    E --> H["离线深蓝灰 SVG 交互图谱 HTML"]
-```
-
----
-
-## 安全与隐私边界
-
-- **源数据零修改、零联网**：只读打开浏览器书签与本地笔记文件，不上传任何数据到云端，也不请求外网 CDN。
-- **自动隐私脱敏**：所有导出的 HTML、JSON 摘要与报错信息会自动把 Windows / macOS / Linux 用户主目录替换为 `[REDACTED_PATH]`、邮箱替换为 `[REDACTED_EMAIL]`、API Key / Bearer Token / OAuth Code 与敏感参数替换为 `[REDACTED]`。
-- **合成测试数据**：单元测试全部使用合成占位符，不触碰任何真实书签或文档。
-- **设计溯源与协议**：[MIT License](LICENSE)（书签去噪理念受 `blue-idea/linkit` 启发，由纯 Python 3.12 标准库从零实现）。
+- **源数据严格只读、零联网**：仅读取浏览器书签与本地文档，绝不修改源文件或发起外部网络请求。
+- **全域自动脱敏**：HTML 报告、JSON 摘要与错误输出自动将主目录路径替换为 `[REDACTED_PATH]`、邮箱替换为 `[REDACTED_EMAIL]`、API Key / Bearer 令牌 / OAuth 参数替换为 `[REDACTED]`。
+- **离线验证与致谢**：单元测试全部使用合成占位符（`python -B -m unittest discover -s tests -v`）；书签去噪思路受 `blue-idea/linkit` 启发，由纯 Python 3.12 标准库独立实现。
 
 ---
 

@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.db-shm
+*.db-wal
+state/
+.privacy-denylist
+.DS_Store
+Thumbs.db
